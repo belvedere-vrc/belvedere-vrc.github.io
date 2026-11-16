@@ -94,8 +94,8 @@ function renderNext(data) {
 
 // 申し込み・アンケートのリンク。URLが入ったものだけボタンを有効にする。
 function renderLinks(data) {
-  const urls = { entry: data.entryUrl, survey: data.surveyUrl };
-  const ready = { entry: false, survey: false };
+  const urls = { entry: data.entryUrl, survey: data.surveyUrl, group: data.groupUrl };
+  const ready = { entry: false, survey: false, group: false };
   document.querySelectorAll("[data-link]").forEach((a) => {
     const key = a.dataset.link;
     const url = urls[key];
@@ -112,6 +112,10 @@ function renderLinks(data) {
   });
   if (ready.entry && ready.survey) {
     document.querySelectorAll('[data-role="entry-pending"]').forEach((el) => el.remove());
+  }
+  // VRChatグループの案内(ご参加にはグループへの加入が必要)。グループのURLが入っているときだけ、案内ごと出す
+  if (ready.group) {
+    document.querySelectorAll("[data-group-box]").forEach((el) => { el.hidden = false; });
   }
 
   // ヘッダーなどの「お申し込み」ボタンは、申し込みのURLが入ったら、申し込み欄を経由せず、直接そこへつなぐ。

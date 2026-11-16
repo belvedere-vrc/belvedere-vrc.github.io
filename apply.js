@@ -35,6 +35,7 @@
   let bizDays = [];    // [{ date }](出勤予定に日付がある日。今日以降)
   let schedule = {};   // { キャストid: { 日付: ["20:00-23:00"] } }
   let booked = {};     // { cast: { キャストid: { 日付: ["21:00"] } } }
+  let groupUrl = "";   // VRChatグループのURL(data/next.json の groupUrl。空なら、案内を出さない)
 
   // 入口ごとの事前入力(URLの ?cast=キャストid&date=2026-12-05)。
   //  ・トップやヘッダーから: 何もなし(最初から順に入力)
@@ -189,14 +190,21 @@
 
   /* ---------- 流れ ---------- */
   const nominated = () => answers.nominate === "yes";
-  const ALL_STEPS = ["nominate", "cast", "date", "slot", "room", "name", "vrchat", "x", "email", "confirm"];
+  // 無料チケット(アンケートの抽選の当選者向け): フォームに「無料チケット」の質問を足して、その番号を fields.ticket に入れたときだけ、この画面が出る。
+  // スイートのお部屋(rooms の ticket: true)を選んだときだけ、「使う／使わない」を聞く(通常サロンでは出さない)。チケット番号は使わない。
+  const TICKET = Object.assign({ use: "使う", skip: "使わない" }, cfg.ticket || {});
+  const ticketField = cfg.fields && typeof cfg.fields.ticket === "string" && /^entry\.\d+$/.test(cfg.fields.ticket) ? cfg.fields.ticket : "";
+  const ticketOn = () => !!ticketField && !!(roomOf(answers.room) || {}).ticket;
+  const ALL_STEPS = ["nominate", "cast", "date", "slot", "room"].concat(ticketField ? ["ticket"] : [], ["name", "vrchat", "x", "email", "confirm"]);
   const steps = () => {
     // 最初に、指名の有無とキャストを決める。キャストを先に選ぶので、営業日は、そのキャストが出勤する日だけが出る。
     const s = [];
     if (!castLocked) s.push("nominate");
     if (nominated() && !castLocked) s.push("cast");
     if (!dateLocked) s.push("date");
-    s.push("slot", "room", "name", "vrchat", "x", "email", "confirm");
+    s.push("slot", "room");
+    if (ticketOn()) s.push("ticket");
+    s.push("name", "vrchat", "x", "email", "confirm");
     return s;
   };
   // そのキャストが、今日以降の営業日のどれかで、指名できる(選べる枠が残っている)か
@@ -207,6 +215,7 @@
   // 選び直したときに、それに頼っている回答を外す
   function setAnswer(key, value) {
     answers[key] = value;
+    if (key === "room") delete answers.ticket;   // お部屋を選び直したら、チケットの選択も選び直す
     if (key === "date") {
       delete answers.slot; delete answers.room;   // 時間帯(と、それで決まるお部屋)は、選び直す
       if (answers.castId && !castFree(answers.castId, value)) { delete answers.cast; delete answers.castId; }
@@ -260,7 +269,7 @@
       reset.addEventListener("click", () => {
         castLocked = false;
         dateLocked = false;
-        ["date", "room", "nominate", "cast", "castId", "slot"].forEach((k) => delete answers[k]);
+        ["date", "room", "nominate", "cast", "castId", "slot", "ticket"].forEach((k) => delete answers[k]);
         go(0);
       });
       chip.appendChild(reset);
@@ -271,6 +280,7 @@
     h.tabIndex = -1;
     wrap.appendChild(h);
     if (lead) wrap.appendChild(el("p", "apply-lead", lead));
+    if (step === 0) wrap.appendChild(groupNotice());   // 最初の画面に、VRChatグループへの参加のお願い(URLが入っているとき)
     wrap.appendChild(body);
 
     const err = el("p", "apply-error");
@@ -292,6 +302,19 @@
     }
     wrap.appendChild(nav);
     return { wrap, err };
+  }
+
+  // ご参加にはVRChatグループへの加入が必要。グループのURL(次回営業シートの groupUrl → data/next.json)が入っているときだけ出す
+  function groupNotice() {
+    const box = el("p", "apply-notice apply-group");
+    if (!groupUrl) { box.hidden = true; return box; }
+    box.appendChild(document.createTextNode("ご参加には、VRChatのグループへの加入が必要です。まだの方は、先にご加入ください。 "));
+    const a = el("a", "apply-group-link", "VRChatグループに加入する");
+    a.href = groupUrl;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    box.appendChild(a);
+    return box;
   }
 
   function go(n) {
@@ -339,6 +362,35 @@
     });
     // 選んだ時点で次の画面に進むので、「次へ」ボタンは出さない(選び直しは、もう一度、選択肢を押す)
     return frame(title, lead, grid, { next: false }).wrap;
+  }
+
+  // 無料チケットを使うかどうか。初めから「使わない」が選ばれていて、「次へ」で進む(押し間違いで使わないように)
+  function ticketStep() {
+    if (!answers.ticket) answers.ticket = TICKET.skip;
+    const grid = el("div", "apply-choices k-ticket");
+    [
+      { value: TICKET.skip, label: "使わない", note: "通常の料金で、お申し込みします。" },
+      { value: TICKET.use, label: "使う", note: "スイートの予約料金が、無料になります。指名料と時間外手数料は、通常どおりかかります。" },
+    ].forEach((o) => {
+      const b = el("button", "apply-choice");
+      b.type = "button";
+      b.setAttribute("aria-pressed", String(answers.ticket === o.value));
+      if (answers.ticket === o.value) b.classList.add("on");
+      b.appendChild(el("span", "name", o.label));
+      b.appendChild(el("span", "note", o.note));
+      b.addEventListener("click", () => {
+        answers.ticket = o.value;
+        grid.querySelectorAll(".apply-choice").forEach((x) => { x.classList.remove("on"); x.setAttribute("aria-pressed", "false"); });
+        b.classList.add("on");
+        b.setAttribute("aria-pressed", "true");
+      });
+      grid.appendChild(b);
+    });
+    const body = el("div");
+    body.appendChild(grid);
+    body.appendChild(el("p", "apply-fine", "毎月のアンケートの抽選で当選された方は、無料チケットをお使いいただけます。このあと、お名前・VRChatのプロフィールのURL・メールアドレスをご記入いただきます。メールアドレスと、VRChatのプロフィールのURLは、当選のときにご記入いただいたものと同じものをご記入ください(お名前は、確認には使いません)。"));
+    body.appendChild(el("p", "apply-fine", "有効なチケットが見つからないときは、通常の料金でのお申し込みになります(確認のメールでお知らせします)。"));
+    return frame("無料チケットを使いますか？", "スーペリアスイート・インペリアルスイートの、予約料金が無料になるチケットです。", body, { onNext: () => advance() }).wrap;
   }
 
   // 時間帯の枠を選ぶ画面
@@ -484,6 +536,7 @@
     } else if (typeOf() === "時間外" && cfg.overtimeFee) {
       rows.push(["時間外手数料", typeof cfg.overtimeFee === "number" ? money(cfg.overtimeFee) : cfg.overtimeFee]);
     }
+    if (ticketOn()) rows.push(["無料チケット", answers.ticket === TICKET.use ? "使う" : "使わない"]);
     rows.push(["お名前", answers.name], ["VRChatのプロフィール", normalizeVrchat(answers.vrchat)], ["Xのプロフィール", normalizeX(answers.x)], ["メールアドレス", answers.email]);
     rows.forEach(([k, v]) => {
       const d = el("div");
@@ -496,6 +549,7 @@
     body.appendChild(dl);
     if (typeOf() === "時間外" && cfg.overtimeNote && !pr) body.appendChild(el("p", "apply-fine", cfg.overtimeNote));
     if (nominated() && !pr) body.appendChild(el("p", "apply-fine", "指名料が加算されます。"));   // 料金が設定されているときは、内訳の行に出る
+    if (ticketOn() && answers.ticket === TICKET.use) body.appendChild(el("p", "apply-fine", "上の金額は、チケットを使わないときの金額です。有効な無料チケットが確認できたら、予約料金の分が差し引かれます(確認のメールでお知らせします)。"));
     // いたずら送信よけ(人には見えない欄。入っていたら、送らない)
     const trap = el("input", "apply-trap");
     trap.type = "text"; trap.name = "website"; trap.tabIndex = -1; trap.autocomplete = "off";
@@ -529,6 +583,7 @@
     body.set(cfg.fields.vrchat, normalizeVrchat(answers.vrchat));
     body.set(cfg.fields.x, normalizeX(answers.x));
     body.set(cfg.fields.email, answers.email);
+    if (ticketField) body.set(ticketField, ticketOn() ? answers.ticket || TICKET.skip : TICKET.skip);   // 通常サロンなど、聞かないときは、「使わない」で送る
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 20000);   // 通信が止まったままにならないように
     try {
@@ -628,6 +683,8 @@
       });
       node = choiceStep("room", "ご希望のお部屋をお選びください", options.some((o) => o.yen) ? (cfg.yenNote || "") : "",
         options, answers.room, (o) => setAnswer("room", o.value), "お部屋は準備中です。");
+    } else if (name === "ticket") {
+      node = ticketStep();
     } else if (name === "nominate") {
       node = choiceStep("nominate", "指名をされますか？", "", [
         { value: "no", label: "指名なし" },
@@ -698,7 +755,9 @@
     loadJson("data/cast.json").catch(() => []),
     loadJson("data/schedule.json").catch(empty),
     loadJson("data/booked.json").catch(empty),
-  ]).then(([cast, sched, bk]) => {
+    loadJson("data/next.json").catch(empty),
+  ]).then(([cast, sched, bk, nx]) => {
+    groupUrl = nx && typeof nx.groupUrl === "string" && /^https:\/\//i.test(nx.groupUrl.trim()) ? nx.groupUrl.trim() : "";
     // id は、キャストの詳細ページと同じ規則(castId: 並び順を含むので、名前で絞る前に付ける)
     castList = (Array.isArray(cast) ? cast : [])
       .map((c, i) => (c ? { id: castId(c, i), name: c.name, image: c.image } : null))
