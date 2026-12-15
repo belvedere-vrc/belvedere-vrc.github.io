@@ -17,7 +17,7 @@ window.APPLY_CONFIG = {
     plan: "entry.214831025",    // 区分(部屋の名前。指名ありなら「＋指名」が付く)
     cast: "entry.2043152631",    // 指名キャスト(指名なしのときは、空で送る)
     date: "entry.145383734",    // 希望の営業日
-    slot: "entry.10917196",    // 希望の時間帯(例 21:00-22:00)
+    slot: "entry.10917196",    // 希望の時間帯(例 21:30-22:30)
     name: "entry.220791412",    // お名前(VRChatの表示名)
     vrchat: "entry.1497520376",  // VRChatのプロフィールのURL(https://vrchat.com/home/user/usr_… の形に整えて送る)
     x: "entry.1583057986",       // XのプロフィールのURL(https://x.com/アカウント名 の形に整えて送る)
@@ -34,9 +34,9 @@ window.APPLY_CONFIG = {
   rooms: [
     // price=予約料金、nominationFee=指名料(どちらも数字。単位はクレジット)。部屋を選ぶ画面と確認画面に出る。price を入れない部屋は、料金を出さない。
     // 金額は『料金・収益配分.md』の料金表(2026-10-29 確定)のとおり。変わったら、ここを直す。
-    { value: "通常サロン", note: "落ち着いたサロンで、語らいのひとときを。", types: ["通常"], price: 500, nominationFee: 1000 },
-    { value: "スーペリアスイート", note: "専用のスイートで、ゆっくりお過ごしいただけます。", types: ["通常", "時間外"], price: 500, nominationFee: 2000, ticket: true },
-    { value: "インペリアルスイート", note: "最上級の専用スイートで、特別なひとときを。", types: ["通常", "時間外"], price: 1500, nominationFee: 2000, ticket: true }
+    { value: "通常サロン", note: "営業ごとにテーマが変わる通常サロン。25分×2でお楽しみいただけます。", types: ["通常"], price: 500, nominationFee: 1000 },
+    { value: "スーペリアスイート", note: "専用個室で60分、キャスト交代なしでゆったり過ごすひととき。", types: ["通常", "時間外"], price: 500, nominationFee: 2000, ticket: true },
+    { value: "インペリアルスイート", note: "3つのサロンを備えた専用個室で60分。サロンの気分もあわせてお楽しみいただけます。", types: ["通常", "時間外"], price: 1500, nominationFee: 2000, ticket: true }
   ],
   nominationSuffix: "＋指名",
 
@@ -50,17 +50,17 @@ window.APPLY_CONFIG = {
   yenRate: { credits: 1, yen: 1.4 },
   yenNote: "日本円は目安です。お支払いは、VRChatのクレジットで行います。",
 
-  // 通常営業の枠: 固定の開催時刻と曜日。【仮設定 2026-11-11: 毎週土曜日の 21:00〜】(正式な日時は、キャストをそろえるときに決める)
+  // 通常営業の枠: 固定の開催時刻と曜日。土曜21:30開場(開催頻度は未定のため、開催日は営業日時シートが正)。
   // 通常営業の枠は、開催日(regularWeekday の曜日)の regularStart の1つだけ。出勤予定のそれ以外の枠は、すべて時間外(スイートのみ・手数料あり)。
   // regularStart が空のあいだは、すべて通常(時間外にしない)。regularWeekday は 0=日曜〜6=土曜。空なら、出勤予定のある日は、毎日、通常営業の日。
   // ※ regularWeekday は、GAS(publish.gs)の REGULAR_WEEKDAY(トップの「次回開催」の日付を決める)と、同じ値にする。
-  regularStart: "21:00",
+  regularStart: "21:30",
   regularWeekday: 6,
 
   // 枠の決まり(分)。unit=枠の単位、service=1回の接客の長さ、block=1回の予約でふさぐ長さ(接客＋余裕)。
   // 指名のあるとき、同じキャストの予約の前後(開始どうしが block 分未満=30分刻みでは前後1時間)の枠は、全員が選べない。
   // 指名なしの受付数は、その時間帯に出勤しているキャストの人数 − anyReserve(指名のために空けておく人数)。
   // eventGap: 通常営業の日は、通常営業の開始時刻の前後、この分数以内の枠は、選べない(開催時刻ちょうどの枠は、選べる)。
-  // 21:00開催なら、20:00・20:30・21:30・22:00 が不可。通常営業のない日は、制限なし。
+  // 21:30開催なら、20:30・21:00・22:00・22:30 が不可。通常営業のない日は、制限なし。
   slot: { unit: 30, service: 60, block: 90, anyReserve: 2, eventGap: 60 }
 };
