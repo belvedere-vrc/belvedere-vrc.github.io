@@ -74,7 +74,7 @@ window.SURVEY_CONFIG = {
       "entry": "entry.1524885143",
       "type": "paragraph",
       "route": "joined",
-      "title": "希望すること",
+      "title": "Belvedereに希望、期待すること",
       "lead": "",
       "required": false
     },
@@ -109,7 +109,7 @@ window.SURVEY_CONFIG = {
       "entry": "entry.1781228656",
       "type": "paragraph",
       "route": "notJoined",
-      "title": "期待していること・受けてみたい接客やテーマ",
+      "title": "Belvedereに希望、期待すること",
       "lead": "",
       "required": false
     },
