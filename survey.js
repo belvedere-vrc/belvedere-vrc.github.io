@@ -1,7 +1,8 @@
 // アンケート画面。お申し込み画面(apply.js)と同じ形で、1問ずつ答えてもらい、最後に確認して、アンケート用のGoogleフォームへ送信する。
 // Googleフォームの画面は出さない。質問と送信先は survey-config.js(フォームの公開ページから作る)。
 //
-// 流れ: 質問1 → 質問2 → … → お名前 → VRChatのプロフィールURL → XのプロフィールURL → メールアドレス → 確認 → 送信
+// 流れ: 今月参加したか → (参加した/していないで質問が分かれる) → お名前 → VRChatのプロフィールURL → XのプロフィールURL → メールアドレス → 確認 → 送信
+//  ・route が joined / notJoined の質問は、該当する人にだけ出す。反対側の答えは送らない(分岐を変えたら消す)。
 //  ・最後の4つ(答える人の情報)は、お申し込み画面と同じ質問・同じ確認(survey-config.js に、type が name / vrchat / x / email の質問があるとき)。必須。
 //  ・選択の質問は、選んだ時点で次の画面に進む(「次へ」は出さない)。長文・短文の質問は、書いて「次へ」。
 //  ・必須でない質問は、空のまま進める。
@@ -17,9 +18,27 @@
     typeof cfg.action === "string" && /^https?:\/\//.test(cfg.action) &&
     questions.length > 0 && questions.every((q) => q && /^entry\.\d+$/.test(q.entry || ""));
 
-  const TOTAL = questions.length + 1;   // 質問 + 確認
   const answers = {};                   // { key: 答え }
   let step = 0;
+
+  // 分岐: branchKey の答えで、出す質問を決める。答える前は分岐の質問だけが確定しているので、
+  // 進み具合の分母は、長い方(参加したルート)で見積もる。
+  const branchKey = cfg.branchKey || "";
+  const branchValues = cfg.branchValues || {};
+  const routeOf = () => {
+    const a = answers[branchKey];
+    if (a === branchValues.joined) return "joined";
+    if (a === branchValues.notJoined) return "notJoined";
+    return "";
+  };
+  const activeQuestions = () => {
+    const route = routeOf();
+    return questions.filter((q) => !q.route || q.route === "common" || q.route === route);
+  };
+  const total = () => {
+    if (routeOf()) return activeQuestions().length + 1;   // 質問 + 確認
+    return questions.filter((q) => q.route !== "notJoined").length + 1;
+  };
   let sending = false;
 
   const el = (tag, cls, text) => {
@@ -55,26 +74,26 @@
   // 答えが、アンケートに答えた人を、予約と結びつける手がかりになる。送る値: name=エスケープ、vrchat・x=整えたURL、email=そのまま。
   const PROFILE = {
     name: {
-      label: "お名前", title: "お名前を教えてください", lead: "予約のときと同じ、VRChatでの表示名をご記入ください。",
+      label: "お名前", title: "お名前を教えてください", lead: "VRChatでの表示名をご記入ください。年齢認証バッジの確認・ご連絡用で、公開はしません。",
       input: { placeholder: "お名前", autocomplete: "nickname" },
       check: (v) => (hasText(v) ? (v.length > 100 ? "100文字以内でご記入ください。" : "") : "お名前をご記入ください。"),
       send: (v) => escapeText(v), show: (v) => v,
     },
     vrchat: {
       label: "VRChatのプロフィール", title: "VRChatのプロフィールのURLを教えてください",
-      lead: "VRChatのサイトで、ご自身のプロフィールページを開き、そのURLをご記入ください(例 https://vrchat.com/home/user/usr_…)。",
+      lead: "年齢認証バッジ(Verified 18+)の確認に使います。バッジを表示したうえで、ご自身のプロフィールページのURLをご記入ください(例 https://vrchat.com/home/user/usr_…)。公開はしません。",
       input: { placeholder: "https://vrchat.com/home/user/usr_...", autocomplete: "off", inputmode: "url" },
       check: (v) => (normalizeVrchat(v) ? "" : "VRChatのプロフィールのURLをご確認ください(https://vrchat.com/home/user/usr_… の形です)。"),
       send: normalizeVrchat, show: normalizeVrchat,
     },
     x: {
-      label: "Xのプロフィール", title: "XのプロフィールのURLを教えてください", lead: "ご自身のXのプロフィールのURLをご記入ください(例 https://x.com/アカウント名)。",
+      label: "Xのプロフィール", title: "XのプロフィールのURLを教えてください", lead: "ご連絡・本人確認用です。ご自身のXのプロフィールのURLをご記入ください(例 https://x.com/アカウント名)。公開はしません。",
       input: { placeholder: "https://x.com/...", autocomplete: "off", inputmode: "url" },
       check: (v) => (normalizeX(v) ? "" : "XのプロフィールのURLをご確認ください(https://x.com/アカウント名 の形です)。"),
       send: normalizeX, show: normalizeX,
     },
     email: {
-      label: "メールアドレス", title: "メールアドレスを教えてください", lead: "予約のときと同じメールアドレスをご記入ください。",
+      label: "メールアドレス", title: "メールアドレスを教えてください", lead: "ご連絡用のメールアドレスをご記入ください。公開はしません。",
       input: { type: "email", placeholder: "example@mail.com", autocomplete: "email", inputmode: "email" },
       check: (v) => (emailOk(v) ? "" : "メールアドレスの形式をご確認ください。"),
       send: (v) => v, show: (v) => v,
@@ -107,10 +126,10 @@
     const bar = el("div", "apply-progress");
     bar.setAttribute("aria-hidden", "true");
     const fill = el("span");
-    fill.style.width = Math.round(((step + 1) / TOTAL) * 100) + "%";
+    fill.style.width = Math.round(((step + 1) / total()) * 100) + "%";
     bar.appendChild(fill);
     wrap.appendChild(bar);
-    wrap.appendChild(el("p", "apply-count", "STEP " + (step + 1) + " / " + TOTAL));
+    wrap.appendChild(el("p", "apply-count", "STEP " + (step + 1) + " / " + total()));
 
     const h = el("h2", "apply-q", title);
     h.tabIndex = -1;
@@ -147,7 +166,7 @@
     step = n;
     render();
   }
-  const advance = () => go(Math.min(step + 1, TOTAL - 1));
+  const advance = () => go(Math.min(step + 1, total() - 1));
 
   // 選ぶ画面(カード)。選んだ時点で、次の画面に進む
   function choiceStep(q) {
@@ -160,6 +179,10 @@
       if (on) b.classList.add("on");
       b.appendChild(el("span", "name", opt));
       b.addEventListener("click", () => {
+        if (q.key === branchKey && answers[q.key] !== opt) {
+          // 分岐を変えたら、反対側ルートの答えを消す(送らないため)
+          questions.forEach((x) => { if (x.route && x.route !== "common") delete answers[x.key]; });
+        }
         answers[q.key] = opt;
         grid.querySelectorAll(".apply-choice").forEach((x) => { x.classList.remove("on"); x.setAttribute("aria-pressed", "false"); });
         b.classList.add("on");
@@ -168,7 +191,8 @@
       });
       grid.appendChild(b);
     });
-    return frame(q.title, q.lead, grid, { next: false }).wrap;
+    // 任意の選択は、答えずに進める
+    return frame(q.title, q.lead, grid, q.required ? { next: false } : { nextLabel: "答えずに次へ", onNext: advance }).wrap;
   }
 
   // 書く画面(長文は複数行の欄、短文は下線の入力欄)
@@ -222,7 +246,7 @@
   // 確認画面
   function confirmStep() {
     const dl = el("dl", "apply-summary stack");   // 質問と答えが長いので、上下に並べる
-    questions.forEach((q) => {
+    activeQuestions().forEach((q) => {
       const d = el("div");
       d.appendChild(el("dt", null, PROFILE[q.type] ? PROFILE[q.type].label : q.title));
       const dd = el("dd", null, showValue(q) ? showValue(q) : "(未回答)");
@@ -256,7 +280,7 @@
     btn.textContent = "送信しています…";
 
     const body = new URLSearchParams();
-    questions.forEach((q) => {
+    activeQuestions().forEach((q) => {
       const a = answers[q.key];
       if (a === undefined || a === "") return;                       // 未回答の質問は、送らない
       body.set(q.entry, sendValue(q));                               // 選択は、選択肢のまま。書いた答えは、エスケープして送る。お名前・URLは、整えて送る
@@ -292,7 +316,7 @@
   }
 
   function render() {
-    const q = questions[step];
+    const q = activeQuestions()[step];
     let node;
     if (!q) node = confirmStep();
     else if (q.type === "choice") node = choiceStep(q);
@@ -308,7 +332,7 @@
       return;
     }
     // 最初の質問の上に、アンケートの説明(フォームの説明)を出す
-    if (cfg.intro && questions[0] && !questions[0].lead) questions[0].lead = cfg.intro;
+    if (cfg.intro && questions[0] && !questions[0].lead) questions[0].lead = cfg.intro;   // 最初の質問は分岐
     render();
   }
   start();
