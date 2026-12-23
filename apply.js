@@ -348,7 +348,6 @@
       b.appendChild(el("span", "name", o.label || o.value));
       if (o.note) b.appendChild(el("span", "note", o.note));
       if (o.price) b.appendChild(el("span", "price", o.price));
-      if (o.yen) b.appendChild(el("span", "yen", "（" + o.yen + "）"));
       if (o.priceNote) b.appendChild(el("span", "note", o.priceNote));
       if (o.disabled) { b.disabled = true; grid.appendChild(b); return; }
       b.addEventListener("click", () => {
@@ -500,16 +499,9 @@
   };
 
   /* ---------- 料金 ---------- */
-  // 設定(apply-config.js): 部屋ごとの price(予約料金)・nominationFee(指名料)と、時間外の overtimeFee(どれも、数字。単位はクレジット)。
+  // 設定(apply-config.js): 部屋ごとの price(予約料金)・nominationFee(指名料)と、時間外の overtimeFee(どれも、数字。単位は円)。
   // price が数字で入っていない部屋は、料金を出さない。
-  const money = (n) => Number(n).toLocaleString("ja-JP") + "クレジット";
-  // 日本円に換算した目安(「約1,880円」)。設定 yenRate: { credits: 600, yen: ○○ }(○クレジットを買うときの円の価格)から計算し、10円単位に丸める。
-  // 設定が入っていないあいだは、空の文字(円は出さない)。お支払いはクレジットなので、円は、あくまで目安として添える。
-  const yenText = (credits) => {
-    const r = cfg.yenRate;
-    if (!r || !(Number(r.credits) > 0) || !(Number(r.yen) > 0)) return "";
-    return "約" + (Math.round((credits * Number(r.yen)) / Number(r.credits) / 10) * 10).toLocaleString("ja-JP") + "円";
-  };
+  const money = (n) => Number(n).toLocaleString("ja-JP") + "円";
   const roomOf = (value) => rooms.find((r) => r.value === value);
   function priceOf(room, withNomination, type) {
     if (!room || typeof room.price !== "number") return null;
@@ -532,7 +524,7 @@
     const pr = priceOf(roomOf(answers.room), nominated(), typeOf());
     if (pr) {
       pr.parts.forEach(([k, v]) => rows.push([k, money(v)]));
-      rows.push(["合計", money(pr.total) + (yenText(pr.total) ? "（" + yenText(pr.total) + "）" : "")]);
+      rows.push(["合計", money(pr.total)]);
     } else if (typeOf() === "時間外" && cfg.overtimeFee) {
       rows.push(["時間外手数料", typeof cfg.overtimeFee === "number" ? money(cfg.overtimeFee) : cfg.overtimeFee]);
     }
@@ -677,11 +669,10 @@
         return {
           value: r.value, note: r.note,
           price: p ? money(p.total) : "",
-          yen: p ? yenText(p.total) : "",
-          priceNote: p && p.parts.length > 1 ? p.parts.map((x) => x[0] + " " + x[1].toLocaleString("ja-JP")).join(" ＋ ") : "",
+          priceNote: p && p.parts.length > 1 ? p.parts.map((x) => x[0] + " " + money(x[1])).join(" ＋ ") : "",
         };
       });
-      node = choiceStep("room", "ご希望のお部屋をお選びください", options.some((o) => o.yen) ? (cfg.yenNote || "") : "",
+      node = choiceStep("room", "ご希望のお部屋をお選びください", cfg.paymentNote || "",
         options, answers.room, (o) => setAnswer("room", o.value), "お部屋は準備中です。");
     } else if (name === "ticket") {
       node = ticketStep();
