@@ -691,8 +691,17 @@
     } else if (name === "slot") {
       node = slotStep();
     } else if (name === "name") {
-      node = textStep("name", "お名前を教えてください", "VRChatでの表示名を、そのまま正確にご記入ください。ワールド内の入場確認に使います。", { placeholder: "お名前", autocomplete: "nickname" },
+      node = textStep("name", "お名前を教えてください", "VRChatでの表示名を、そのまま正確にご記入ください。ワールド内の入場確認に使います。表示名が異なると、正常にご案内いただけない場合があります。お間違いのないよう、ご注意ください。", { placeholder: "お名前", autocomplete: "nickname" },
         (v) => (escapeName(v) ? (v.length > 100 ? "100文字以内でご記入ください。" : "") : "お名前をご記入ください。"));   // 見えない文字だけの名前は、空として扱う
+      // 表示名の場所(アバター頭上のネームプレート)を示す説明画像を、入力欄の前に添える
+      const guide = el("figure", "apply-name-guide");
+      const guideImg = el("img");
+      guideImg.src = "images/display-name-guide.svg";
+      guideImg.alt = "アバターの頭上に表示されるネームプレートの名前が、VRChatの表示名です";
+      guideImg.width = 480;
+      guideImg.height = 210;
+      guide.appendChild(guideImg);
+      node.insertBefore(guide, node.querySelector(".apply-input"));
     } else if (name === "vrchat") {
       node = textStep("vrchat", "VRChatのプロフィールのURLを教えてください", "VRChatのサイトで、ご自身のプロフィールページを開き、そのURLをご記入ください(例 https://vrchat.com/home/user/usr_…)。", { type: "text", placeholder: "https://vrchat.com/home/user/usr_...", autocomplete: "off", inputmode: "url" },
         (v) => (normalizeVrchat(v) ? "" : "VRChatのプロフィールのURLをご確認ください(https://vrchat.com/home/user/usr_… の形です)。"));

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 210" role="img" aria-labelledby="title desc">
+  <title id="title">VRChatの表示名の場所</title>
+  <desc id="desc">アバターの頭上に表示されるネームプレートの名前が、VRChatの表示名です。</desc>
+  <rect x="1" y="1" width="478" height="208" rx="6" fill="#171310" stroke="#4a4038"/>
+  <!-- ネームプレート -->
+  <rect x="130" y="26" width="220" height="46" rx="8" fill="rgba(20,20,24,0.92)" stroke="#c9c9cf" stroke-width="1.5"/>
+  <circle cx="158" cy="49" r="7" fill="none" stroke="#c9c9cf" stroke-width="1.5"/>
+  <text x="252" y="57" text-anchor="middle" font-family="sans-serif" font-size="21" letter-spacing="2" fill="#f2f2f4">表示名</text>
+  <!-- 強調の枠と矢印 -->
+  <rect x="122" y="18" width="236" height="62" rx="10" fill="none" stroke="#e8dcc3" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <path d="M368 49 H408" stroke="#e8dcc3" stroke-width="1.5"/>
+  <path d="M400 42 L410 49 L400 56" fill="none" stroke="#e8dcc3" stroke-width="1.5"/>
+  <text x="416" y="44" font-family="sans-serif" font-size="13" fill="#e8dcc3">ここに</text>
+  <text x="416" y="62" font-family="sans-serif" font-size="13" fill="#e8dcc3">出る名前</text>
+  <!-- アバター(シルエット) -->
+  <circle cx="240" cy="122" r="27" fill="#3a332c" stroke="#8a7f72" stroke-width="1.5"/>
+  <path d="M186 188 C194 160 216 150 240 150 C264 150 286 160 294 188 Z" fill="#3a332c" stroke="#8a7f72" stroke-width="1.5"/>
+  <text x="240" y="202" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#9b9186">アバターの頭上に出る名前が「表示名」です</text>
+</svg>
