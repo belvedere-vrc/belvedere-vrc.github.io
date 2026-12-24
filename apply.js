@@ -387,7 +387,7 @@
     });
     const body = el("div");
     body.appendChild(grid);
-    body.appendChild(el("p", "apply-fine", "毎月のアンケートの抽選で当選された方は、無料チケットをお使いいただけます。このあと、お名前・VRChatのプロフィールのURL・メールアドレスをご記入いただきます。メールアドレスと、VRChatのプロフィールのURLは、当選のときにご記入いただいたものと同じものをご記入ください(お名前は、確認には使いません)。"));
+    body.appendChild(el("p", "apply-fine", "毎月のアンケートの抽選で当選された方は、無料チケットをお使いいただけます。このあと、お名前・VRChatのプロフィールのURL・メールアドレスをご記入いただきます。メールアドレスと、VRChatのプロフィールのURLは、当選のときにご記入いただいたものと同じものをご記入ください。お名前(VRChat表示名)は、ワールド内の入場確認に使いますので、そのまま正確にご記入ください。"));
     body.appendChild(el("p", "apply-fine", "有効なチケットが見つからないときは、通常の料金でのお申し込みになります(確認のメールでお知らせします)。"));
     return frame("無料チケットを使いますか？", "スーペリアスイート・インペリアルスイートの、予約料金が無料になるチケットです。", body, { onNext: () => advance() }).wrap;
   }
@@ -691,7 +691,7 @@
     } else if (name === "slot") {
       node = slotStep();
     } else if (name === "name") {
-      node = textStep("name", "お名前を教えてください", "VRChatでの表示名をご記入ください。", { placeholder: "お名前", autocomplete: "nickname" },
+      node = textStep("name", "お名前を教えてください", "VRChatでの表示名を、そのまま正確にご記入ください。ワールド内の入場確認に使います。", { placeholder: "お名前", autocomplete: "nickname" },
         (v) => (escapeName(v) ? (v.length > 100 ? "100文字以内でご記入ください。" : "") : "お名前をご記入ください。"));   // 見えない文字だけの名前は、空として扱う
     } else if (name === "vrchat") {
       node = textStep("vrchat", "VRChatのプロフィールのURLを教えてください", "VRChatのサイトで、ご自身のプロフィールページを開き、そのURLをご記入ください(例 https://vrchat.com/home/user/usr_…)。", { type: "text", placeholder: "https://vrchat.com/home/user/usr_...", autocomplete: "off", inputmode: "url" },
